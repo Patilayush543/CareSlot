@@ -1,49 +1,31 @@
 @echo off
 setlocal
 
-set "ROOT=%~dp0"
-set "JAVA_HOME=C:\Program Files\Java\jdk1.8.0_102"
-set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
-set "JAVAC_EXE=%JAVA_HOME%\bin\javac.exe"
-set "NODE_EXE=C:\Program Files\nodejs\node.exe"
+cd /d "%~dp0"
 
-if not exist "%JAVAC_EXE%" (
-    echo Java 8 was not found at:
-    echo %JAVA_HOME%
-    pause
-    exit /b 1
-)
-
-if not exist "%NODE_EXE%" (
-    echo Node.js was not found at:
-    echo %NODE_EXE%
-    pause
-    exit /b 1
-)
-
-if not exist "%ROOT%frontend\node_modules" (
-    echo Frontend dependencies are missing.
-    echo Run this once in the frontend folder:
-    echo npm install --cache .npm-cache
-    pause
-    exit /b 1
-)
-
-pushd "%ROOT%backend"
-"%JAVAC_EXE%" -d out src\main\java\app\scheduler\*.java
+rem 1. Verify Docker is installed and running
+docker info >nul 2>&1
 if errorlevel 1 (
-    echo Java compilation failed.
-    popd
+    echo [ERROR] Docker is not running or not installed.
+    echo Please start Docker Desktop (or WSL Docker service) and try again.
     pause
     exit /b 1
 )
-popd
 
-start "CareSlot Java Backend" /D "%ROOT%backend" "%JAVA_EXE%" -cp out app.scheduler.Main
-start "CareSlot React Frontend" /D "%ROOT%frontend" "%NODE_EXE%" node_modules\vite\bin\vite.js
+rem 2. Build and start CareSlot backend & frontend containers
+echo Starting CareSlot containers...
+docker compose up --build -d
+if errorlevel 1 (
+    echo [ERROR] Failed to start CareSlot containers.
+    pause
+    exit /b 1
+)
 
-rem Use ping for a short delay because timeout fails when this file is started without an interactive stdin.
-ping 127.0.0.1 -n 6 >nul
+rem 3. Wait briefly and open the web app in browser
+ping 127.0.0.1 -n 5 >nul
 start "" "http://localhost:5173"
 
+echo CareSlot is running at http://localhost:5173
+echo Run stop-careslot.bat (or "docker compose down") when you are done.
+pause
 endlocal
