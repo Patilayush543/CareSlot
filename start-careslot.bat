@@ -4,9 +4,21 @@ setlocal
 set "ROOT=%~dp0"
 cd /d "%ROOT%"
 
+for /f "tokens=1,2 delims=," %%P in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\select-careslot-ports.ps1"') do (
+    set "CARESLOT_PORT=%%P"
+    set "CARESLOT_FRONTEND_PORT=%%Q"
+)
+if not defined CARESLOT_PORT (
+    echo [ERROR] Could not select free CareSlot ports.
+    pause
+    exit /b 1
+)
+set "PORT=%CARESLOT_PORT%"
+set "VITE_API_URL=http://localhost:%CARESLOT_PORT%/api"
+
 rem Prefer the full Docker Compose stack when Docker Desktop is running.
-docker info >nul 2>&1
-if not errorlevel 1 (
+if "%CARESLOT_PORT%"=="8080" if "%CARESLOT_FRONTEND_PORT%"=="5173" docker info >nul 2>&1
+if "%CARESLOT_PORT%"=="8080" if "%CARESLOT_FRONTEND_PORT%"=="5173" if not errorlevel 1 (
     echo Starting CareSlot with Docker Compose...
     docker compose up --build -d
     if errorlevel 1 (
@@ -22,7 +34,7 @@ if not errorlevel 1 (
     exit /b 0
 )
 
-echo Docker is not available; starting Java and Vite directly.
+echo Starting Java and Vite with API port %CARESLOT_PORT% and frontend port %CARESLOT_FRONTEND_PORT%.
 if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\Java\jdk1.8.0_102"
 set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
 set "JAVAC_EXE=%JAVA_HOME%\bin\javac.exe"
@@ -80,7 +92,7 @@ popd
 
 set "CARESLOT_STORE=%ROOT%backend\data\careslot-store.json"
 start "CareSlot Java Backend" /D "%ROOT%backend" "%JAVA_EXE%" -cp out app.scheduler.Main
-start "CareSlot React Frontend" /D "%ROOT%frontend" "%NODE_EXE%" node_modules\vite\bin\vite.js
+start "CareSlot React Frontend" /D "%ROOT%frontend" "%NODE_EXE%" node_modules\vite\bin\vite.js --port %CARESLOT_FRONTEND_PORT% --strictPort
 ping 127.0.0.1 -n 6 >nul
-start "" "http://localhost:5173"
+start "" "http://localhost:%CARESLOT_FRONTEND_PORT%"
 endlocal

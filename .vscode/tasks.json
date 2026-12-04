@@ -2,27 +2,40 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "CareSlot: Configure API port",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$ports = (& 'scripts/select-careslot-ports.ps1') -split ','; if ($ports.Count -ne 2) { throw 'Could not select CareSlot ports.' }; Set-Content -Path 'backend/.careslot-ports' -Value $ports -Encoding ASCII; Write-Output \"CareSlot API port: $($ports[0]); frontend port: $($ports[1])\""
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
       "label": "CareSlot: Compile Java backend",
       "type": "process",
-      "command": "C:\\Program Files\\Java\\jdk1.8.0_102\\bin\\javac.exe",
+      "command": "powershell.exe",
       "args": [
-        "-d", "out",
-        "src/main/java/app/scheduler/Appointment.java",
-        "src/main/java/app/scheduler/Account.java",
-        "src/main/java/app/scheduler/DemoSession.java",
-        "src/main/java/app/scheduler/IntervalTree.java",
-        "src/main/java/app/scheduler/Main.java",
-        "src/main/java/app/scheduler/Provider.java",
-        "src/main/java/app/scheduler/Scheduler.java"
+        "-NoProfile",
+        "-Command",
+        "$sources = Get-ChildItem src -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }; & 'C:\\Program Files\\Java\\jdk1.8.0_102\\bin\\javac.exe' -d out $sources; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
       ],
       "options": { "cwd": "${workspaceFolder}/backend" },
+      "dependsOn": "CareSlot: Configure API port",
+      "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "CareSlot: Java server",
       "type": "process",
-      "command": "C:\\Program Files\\Java\\jdk1.8.0_102\\bin\\java.exe",
-      "args": ["-cp", "out", "app.scheduler.Main"],
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$ports = Get-Content .careslot-ports; $env:PORT = $ports[0]; & 'C:\\Program Files\\Java\\jdk1.8.0_102\\bin\\java.exe' -cp out app.scheduler.Main"
+      ],
       "options": { "cwd": "${workspaceFolder}/backend" },
       "dependsOn": "CareSlot: Compile Java backend",
       "dependsOrder": "sequence",
@@ -44,20 +57,26 @@
     {
       "label": "CareSlot: React server",
       "type": "process",
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": ["node_modules/vite/bin/vite.js"],
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$ports = Get-Content ..\\backend\\.careslot-ports; $env:VITE_API_URL = 'http://localhost:' + $ports[0] + '/api'; & 'C:\\Program Files\\nodejs\\node.exe' node_modules\\vite\\bin\\vite.js --port $ports[1] --strictPort"
+      ],
       "options": { "cwd": "${workspaceFolder}/frontend" },
+      "dependsOn": "CareSlot: Configure API port",
+      "dependsOrder": "sequence",
       "isBackground": true,
       "problemMatcher": {
         "owner": "careslot-vite",
         "pattern": {
-          "regexp": "^(\\s*Local:\\s+http://localhost:5173/.*)$",
+          "regexp": "^(\\s*Local:\\s+http://localhost:\\d+/.*)$",
           "message": 1
         },
         "background": {
           "activeOnStart": true,
           "beginsPattern": ".*",
-          "endsPattern": "Local:\\s+http://localhost:5173/"
+          "endsPattern": "Local:\\s+http://localhost:\\d+/"
         }
       },
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
@@ -65,8 +84,12 @@
     {
       "label": "CareSlot: Open website",
       "type": "process",
-      "command": "C:\\Windows\\System32\\rundll32.exe",
-      "args": ["url.dll,FileProtocolHandler", "http://localhost:5173"],
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$ports = Get-Content backend/.careslot-ports; Start-Process ('http://localhost:' + $ports[1])"
+      ],
       "dependsOn": ["CareSlot: Java server", "CareSlot: React server"],
       "dependsOrder": "parallel",
       "problemMatcher": []

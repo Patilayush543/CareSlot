@@ -5,3 +5,5 @@ frontend/.npm-cache/
 .npm-cache/
 **/data/careslot-store.json
 **/data/careslot-store.json.tmp
+.careslot-port
+.careslot-ports

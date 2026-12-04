@@ -27,7 +27,7 @@ npm run dev
 
 Open the Vite URL (normally `http://localhost:5173`). The default API URL is `http://localhost:8080/api`; set `VITE_API_URL` to the full deployed API base ending in `/api` before building or running Vite.
 
-On Windows, `start-careslot.bat` prefers Docker Compose when Docker is running. Without Docker, it compiles the Java sources recursively and opens the API, Vite, and browser. The manual path accepts `JAVA_HOME`; Java, `javac`, and Node can also be found on `PATH`.
+On Windows, `start-careslot.bat` prefers Docker Compose when Docker is running and ports `8080` and `5173` are free. Otherwise, it compiles the Java sources recursively, chooses available API (`8080`–`8099`) and frontend (`5173`–`5199`) ports, configures Vite to use the selected API port, and opens the correct frontend URL. The VS Code **CareSlot: Start project** task uses the same port selection. Set `PORT` or `CARESLOT_PORT` and `CARESLOT_FRONTEND_PORT` to choose preferred ports. The manual path accepts `JAVA_HOME`; Java, `javac`, and Node can also be found on `PATH`.
 
 ## Docker
 
