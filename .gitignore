@@ -3,3 +3,5 @@ frontend/node_modules/
 frontend/dist/
 frontend/.npm-cache/
 .npm-cache/
+**/data/careslot-store.json
+**/data/careslot-store.json.tmp

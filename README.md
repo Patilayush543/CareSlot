@@ -1,97 +1,119 @@
-# CareSlot: Role-Based Appointment Scheduling and Waitlist Management Using Interval Trees
+# CareSlot — Clinical Scheduling and Advanced Data Structures
 
-A small MCA Advanced Data Structures project built with Java 8 and React. It searches appointment slots, ranks them by how soon they start, records the patient assigned to each booking, prevents overlapping bookings with a self-implemented interval tree, and exposes a simple HTTP API.
+CareSlot is an MCA Advanced Data Structures capstone prototype for role-based clinic scheduling. The backend is pure Java 8 standard library code using `com.sun.net.httpserver`; it has no Maven/Gradle build or external Java dependencies. The React + Vite frontend is modular under `frontend/src/components` and `frontend/src/utils`.
 
-## Project structure
+## Run locally
 
-- `backend/` — Java 8 HTTP server; no external Java libraries required.
-- `frontend/` — React + Vite user interface.
+### Backend
 
-## Run the Java backend
-
-From `backend`, compile and run (with a JDK installed):
+From `backend` in PowerShell, with a JDK 8+ on `PATH`:
 
 ```powershell
-javac -d out src/main/java/app/scheduler/*.java
+javac -d out src\main\java\app\scheduler\*.java
 java -cp out app.scheduler.Main
 ```
 
-The server listens at `http://localhost:8080`. It starts with fictional sample providers and bookings. A booking is assigned to the logged-in patient account, and the React screen shows who is booked with each provider. Data is kept in memory and resets when the server restarts.
+The API listens on port `8080`, or on the `PORT` environment variable when provided. Persistent state is written to `backend\data\careslot-store.json` when run from the backend directory. Set `CARESLOT_STORE` to use another file.
 
-## Run from VS Code
+### Frontend
 
-1. Open the `appointment-slot-finder` folder in VS Code.
-2. If this is a fresh extraction, open a VS Code terminal, go to `frontend`, and run `npm install --cache .npm-cache` once.
-3. Press **Ctrl+Shift+B** and choose **CareSlot: Start project** if prompted. VS Code starts the Java and React servers in separate terminals and opens the website.
+In another terminal:
 
-The VS Code tasks launch Java and Node directly. Stop the servers from their VS Code terminal panels.
+```powershell
+cd frontend
+npm install
+npm run dev
+```
 
-If registration shows “Cannot reach the Java server,” stop any old server terminals and run **CareSlot: Start project** again. The Java API must be running at `http://localhost:8080` before the React registration form can submit.
+Open the Vite URL (normally `http://localhost:5173`). The default API URL is `http://localhost:8080/api`; set `VITE_API_URL` to the full deployed API base ending in `/api` before building or running Vite.
 
-## One-click Windows launch
+On Windows, `start-careslot.bat` compiles the Java sources recursively and opens the API, Vite, and browser. It accepts `JAVA_HOME`; Java, `javac`, and Node can also be found on `PATH`.
 
-After installing the frontend dependencies once, double-click `start-careslot.bat` in the project folder. It compiles the Java backend, opens separate Java and React server windows, waits briefly, and opens `http://localhost:5173`. Keep both server windows open while using the app. If Java compilation fails, the launcher stops and shows the error instead of opening a page that cannot reach the API.
+## Docker
 
-## Sign-in options
+Build and run the backend:
 
-- **Patient Sign In** — patients see only their own appointments and can book or cancel their own bookings.
-- **Create Account** — creates a patient account in memory and signs the new patient into the patient page.
-- **Staff / Admin access** — a separate private entry for the administrator and the three provider accounts. Administrators see the complete schedule; doctors see only appointments assigned to their provider.
+```powershell
+docker build -t careslot-api backend
+docker run --rm -p 8080:8080 -e PORT=8080 -v careslot-data:/app/data careslot-api
+```
 
-Demo credentials:
+The backend Dockerfile compiles all Java sources using `javac` and runs on Java 8. Build the frontend separately with `npm run build`, configuring `VITE_API_URL` to point to the deployed backend. This repository does not currently include a `docker-compose.yml`.
 
-- Patient: `aarav` / `demo123`
-- Administrator: `admin` / `admin123`
-- Dr. Anaya Rao: `anaya` / `doctor123`
-- Dr. Kabir Mehta: `kabir` / `doctor123`
-- Dr. Mira Shah: `mira` / `doctor123`
+## Demo accounts
 
-Staff accounts are demo-only and cannot be created through the public registration form. Each doctor account is assigned to one provider; doctors can view and cancel only their own provider's appointments, while the administrator can view and cancel the full schedule. Credentials and accounts are stored in memory, not production authentication.
+| Role | Username | Password |
+|---|---|---|
+| Patient | `aarav` | `demo123` |
+| Administrator | `admin` | `admin123` |
+| Dr. Anaya Rao | `anaya` | `doctor123` |
+| Dr. Kabir Mehta | `kabir` | `doctor123` |
+| Dr. Mira Shah | `mira` | `doctor123` |
 
-The interface uses the CareSlot brand with a subtle “Designed by Ayush” credit. The small sample-data note is informational: all providers and appointments are fictional.
+New public registrations create patient accounts. These demo credentials and JSON persistence are for classroom use, not production authentication or storage. The UI uses a white and navy medical theme and includes the subtle **Designed by Ayush** credit.
 
-To open the patient screen, start the project and visit `http://localhost:5173`; choose **Sign In** or **Create Account**. To open the staff screen, choose **Staff / Admin access** on the same entry page and use one of the staff credentials above.
+## Implemented feature suite
 
-The production frontend is configured to use the deployed Java API at `https://careslot-9gwa.onrender.com/api`. Local development still uses `http://localhost:8080/api` unless `VITE_API_URL` is set.
+### Module 1 — Scheduling and core data structures
 
-## Run the React frontend
+1. **Urgency waitlist and promotion:** `PriorityQueue<WaitlistEntry>` ranks `EMERGENCY`, `URGENT`, then `ROUTINE`, with registration-time FIFO ties. Cancellations free the `IntervalTree` range and promote the highest-ranked matching entry that fits; a patient notification is created.
+2. **Atomic rescheduling and suggestions:** rescheduling validates against the target provider/date tree before replacing the old range. `/api/slots/suggest` returns the nearest available windows.
+3. **Emergency override:** overlapping routine appointments are shifted to the next available time or placed on the urgent queue; patients are notified.
+4. **Break and recurring blocks:** staff may insert locked date-specific or weekly break intervals. Conflicts with existing locked blocks are rejected.
+5. **Service durations and sanitation:** canonical service durations are 15, 30, 45, and 60 minutes. Every booking occupies its service interval plus a five-minute sanitization buffer.
 
-Install Node.js, then from `frontend` run `npm install` once and `npm run dev`. Open the local URL printed by Vite. The backend must be running separately. If npm's default cache folder is not writable, add `--cache .npm-cache` to the install command.
+The interval tree is a treap augmented with subtree `maxEnd`, keyed by provider and date. `HashMap` indexes providers, calendars, appointments, and accounts. Half-open intervals permit back-to-back bookings without overlap.
 
-The Java API includes the browser CORS headers and `OPTIONS` preflight response needed by the React development server. Use the VS Code task to start both servers when possible.
+### Module 2 — Clinical workflow and persistence
 
-## Deploy to Railway
+6. **Appointment state machine:** `BOOKED → CHECKED_IN → IN_CONSULTATION → COMPLETED`; cancellation and no-show transitions are validated and invalid transitions return HTTP 400.
+7. **Prescriptions and follow-up:** providers can record diagnosis, medicines, and an optional 7/14/30-day follow-up. Patients can retrieve their visit summaries and book a recommended follow-up.
+8. **Patient medical profile:** age, blood group, allergies, and emergency contact can be read/updated; authorized staff see the medical card alongside appointments.
+9. **JSON persistence:** a small pure-Java JSON parser/writer persists accounts, appointments, blocks, waitlists, prescriptions, notifications, and audit events to `data/careslot-store.json`. It is atomically replaced on writes and loaded on startup; first run creates fictional seed data.
+10. **Audit and undo:** `ArrayDeque` keeps timestamped actions and actors. Administrators can inspect the log and undo the most recent cancellation or schedule block when the interval remains available.
 
-Railway must run the frontend and Java backend as two services:
+### Module 3 — Frontend, visualization, and reporting
 
-1. Create a Java backend service with the repository root directory set to `backend`.
-   - Railway will use [`backend/Dockerfile`](<D:/DSA Project/backend/Dockerfile>) to compile `src/main/java/app/scheduler/*.java` and start `app.scheduler.Main`.
-   - Keep Railway's `PORT` variable enabled; the Java server uses it automatically and defaults to `8080` locally.
-   - Railway supplies the `PORT` environment variable; the backend now uses it automatically. Locally it still defaults to port `8080`.
-2. Create the frontend service with the repository root directory set to `frontend`.
-   - Build command: `npm run build`
-   - Start command: `npx vite preview --host 0.0.0.0 --port $PORT`
-   - Set the frontend environment variable `VITE_API_URL` to the backend's public URL plus `/api`, for example `https://your-java-backend.up.railway.app/api`.
-   - Redeploy the frontend after setting this variable because Vite embeds it during the build.
-3. Open the frontend public URL from another device. Do not use `localhost` in `VITE_API_URL`; on another device, `localhost` points to that device itself.
+11. **Day timeline:** an 08:00–20:00 provider grid shows available, patient-owned, occupied, blocked, and emergency intervals; appointment buffers are represented.
+12. **Live interval-tree inspector:** the expandable inspector renders the backend tree hierarchy, interval bounds, and augmented `maxEnd`.
+13. **Admin KPIs:** appointment totals, provider utilization, peak booking hours, waitlist size, cancellations, and no-shows.
+14. **Appointment pass:** confirmation and appointment cards support printable passes and RFC 5545 `.ics` downloads.
+15. **Search and notifications:** provider/specialty, service duration, time-of-day, and date filters; a polling notification bell displays unread badge counts and supports marking updates read.
 
-The Java service remains an in-memory classroom backend, so its accounts and appointments reset whenever Railway restarts or redeploys it.
+## API reference
 
-## Data structures demonstrated
+All endpoints are under `/api`. Except for health, providers, login, and registration, send `Authorization: Bearer <token>`.
 
-- **Interval tree (implemented in this project):** stores appointment time ranges by provider and date and checks overlaps efficiently.
-- **HashMap:** indexes providers and the interval tree for each provider/date.
-- **PriorityQueue:** ranks available slots by start time.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Health check |
+| `POST` | `/login`, `/register`, `/logout` | Session and patient account management |
+| `GET` | `/providers` | Provider list |
+| `GET` | `/slots?providerId=&date=&duration=&from=&to=` | Available provider slots |
+| `GET` | `/slots/suggest?providerId=&date=&duration=&near=` | Nearest available windows |
+| `GET`, `POST` | `/appointments` | List visible bookings / book a slot |
+| `DELETE` | `/appointments/{id}` | Cancel a booking and process promotion |
+| `POST` | `/appointments/reschedule` | Atomic appointment reschedule |
+| `PATCH` | `/appointments/status` | Lifecycle state transition and optional completion notes |
+| `POST`, `GET` | `/waitlist` | Join or view the role-filtered waitlist |
+| `POST` | `/admin/emergency-override` | Insert an urgent schedule interval and cascade shifts |
+| `POST` | `/provider/breaks` | Add one-time or recurring blocks |
+| `POST`, `GET` | `/prescriptions` | Create or view role-filtered prescriptions |
+| `GET`, `PUT` | `/patients/profile` | Read/update a patient profile; staff can add `?appointmentId=` |
+| `GET`, `PATCH` | `/notifications`, `/notifications/read` | List updates / mark one as read |
+| `GET` | `/admin/analytics`, `/admin/audit` | Admin reporting and audit history |
+| `POST` | `/admin/undo-last` | Undo most recent eligible cancellation/block |
+| `GET` | `/debug/interval-tree?providerId=&date=` | Authorized augmented tree snapshot |
+| `GET` | `/schedule?providerId=&date=` | Provider intervals for the timeline |
 
-## Cancellation demonstration
+## Data-structure viva map
 
-1. Sign in as `aarav` and view the sample appointment.
-2. Select **Cancel** for Aarav's appointment.
-3. Search the same provider and date again; the cancelled interval is available.
-4. Sign in as `admin` to cancel any remaining appointment and view the complete schedule.
+| Structure | Demonstration |
+|---|---|
+| Augmented interval treap | Overlap checks, removals, rescheduling, buffer/break/emergency conflicts, tree inspector |
+| `PriorityQueue` | Slot ordering and urgency/FIFO waitlist promotion |
+| `HashMap` | Accounts, sessions, appointments, provider calendars, profiles |
+| `ArrayDeque` | Ordered audit history and undo selection |
+| Sorted iteration | Deterministic appointment and provider listings |
 
-Patients can cancel only their own appointments. The backend removes a booking from both the appointment `HashMap` and the matching provider/date interval tree.
-
-After a successful booking, the patient sees a confirmation page containing the patient, doctor, service, date, time range, and backend booking ID. Failed bookings remain on the booking page and show the error instead.
-
-All sample data is fictional. This is a classroom prototype, not a production booking system.
+All provider and sample patient data are fictional. The app is a capstone demonstration, not a medical record system.
