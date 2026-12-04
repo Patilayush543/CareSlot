@@ -2,6 +2,27 @@
 setlocal
 
 set "ROOT=%~dp0"
+cd /d "%ROOT%"
+
+rem Prefer the full Docker Compose stack when Docker Desktop is running.
+docker info >nul 2>&1
+if not errorlevel 1 (
+    echo Starting CareSlot with Docker Compose...
+    docker compose up --build -d
+    if errorlevel 1 (
+        echo [ERROR] Docker Compose could not start CareSlot.
+        pause
+        exit /b 1
+    )
+    ping 127.0.0.1 -n 5 >nul
+    start "" "http://localhost:5173"
+    echo CareSlot is running at http://localhost:5173
+    echo Run stop-careslot.bat or "docker compose down" when finished.
+    pause
+    exit /b 0
+)
+
+echo Docker is not available; starting Java and Vite directly.
 if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\Java\jdk1.8.0_102"
 set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
 set "JAVAC_EXE=%JAVA_HOME%\bin\javac.exe"
@@ -28,13 +49,12 @@ if not exist "%JAVA_EXE%" (
 if not exist "%NODE_EXE%" (
     where node.exe >nul 2>nul
     if errorlevel 1 (
-        echo Node.js was not found. Install Node.js or update NODE_EXE in this launcher.
+        echo Node.js was not found. Install Node.js or add node to PATH.
         pause
         exit /b 1
     )
     set "NODE_EXE=node.exe"
 )
-
 if not exist "%ROOT%frontend\node_modules" (
     echo Frontend dependencies are missing.
     echo Run this once in the frontend folder:
@@ -61,9 +81,6 @@ popd
 set "CARESLOT_STORE=%ROOT%backend\data\careslot-store.json"
 start "CareSlot Java Backend" /D "%ROOT%backend" "%JAVA_EXE%" -cp out app.scheduler.Main
 start "CareSlot React Frontend" /D "%ROOT%frontend" "%NODE_EXE%" node_modules\vite\bin\vite.js
-
-rem Use ping for a short delay because timeout fails when this file is started without an interactive stdin.
 ping 127.0.0.1 -n 6 >nul
 start "" "http://localhost:5173"
-
 endlocal

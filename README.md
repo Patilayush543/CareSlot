@@ -27,18 +27,27 @@ npm run dev
 
 Open the Vite URL (normally `http://localhost:5173`). The default API URL is `http://localhost:8080/api`; set `VITE_API_URL` to the full deployed API base ending in `/api` before building or running Vite.
 
-On Windows, `start-careslot.bat` compiles the Java sources recursively and opens the API, Vite, and browser. It accepts `JAVA_HOME`; Java, `javac`, and Node can also be found on `PATH`.
+On Windows, `start-careslot.bat` prefers Docker Compose when Docker is running. Without Docker, it compiles the Java sources recursively and opens the API, Vite, and browser. The manual path accepts `JAVA_HOME`; Java, `javac`, and Node can also be found on `PATH`.
 
 ## Docker
 
-Build and run the backend:
+Start the full stack from the repository root:
+
+```powershell
+docker compose up --build -d
+docker compose down
+```
+
+Compose runs the Java 8 backend on port `8080`, the React static frontend on port `5173`, and persists backend JSON data in the `careslot-data` volume. The frontend image receives `VITE_API_URL=http://localhost:8080/api` at build time.
+
+To run only the backend container:
 
 ```powershell
 docker build -t careslot-api backend
 docker run --rm -p 8080:8080 -e PORT=8080 -v careslot-data:/app/data careslot-api
 ```
 
-The backend Dockerfile compiles all Java sources using `javac` and runs on Java 8. Build the frontend separately with `npm run build`, configuring `VITE_API_URL` to point to the deployed backend. This repository does not currently include a `docker-compose.yml`.
+For hosted deployments, build the frontend with `VITE_API_URL` set to the backend's public URL plus `/api`; local development defaults to `http://localhost:8080/api`.
 
 ## Demo accounts
 
@@ -75,7 +84,7 @@ The interval tree is a treap augmented with subtree `maxEnd`, keyed by provider 
 ### Module 3 — Frontend, visualization, and reporting
 
 11. **Day timeline:** an 08:00–20:00 provider grid shows available, patient-owned, occupied, blocked, and emergency intervals; appointment buffers are represented.
-12. **Live interval-tree inspector:** the expandable inspector renders the backend tree hierarchy, interval bounds, and augmented `maxEnd`.
+12. **Live interval-tree inspector:** the drawer renders the backend tree hierarchy, interval bounds, and augmented `maxEnd`.
 13. **Admin KPIs:** appointment totals, provider utilization, peak booking hours, waitlist size, cancellations, and no-shows.
 14. **Appointment pass:** confirmation and appointment cards support printable passes and RFC 5545 `.ics` downloads.
 15. **Search and notifications:** provider/specialty, service duration, time-of-day, and date filters; a polling notification bell displays unread badge counts and supports marking updates read.
