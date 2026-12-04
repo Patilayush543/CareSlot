@@ -13,7 +13,7 @@ javac -d out src\main\java\app\scheduler\*.java
 java -cp out app.scheduler.Main
 ```
 
-The API listens on port `8080`, or on the `PORT` environment variable when provided. Persistent state is written to `backend\data\careslot-store.json` when run from the backend directory. Set `CARESLOT_STORE` to use another file.
+The API listens on port `8080`, or on the `PORT` environment variable when provided. Its root URL returns API status and endpoint links; the React UI is served separately on port `5173`. Persistent state is written to `backend\data\careslot-store.json` when run from the backend directory. Set `CARESLOT_STORE` to use another file.
 
 ### Frontend
 

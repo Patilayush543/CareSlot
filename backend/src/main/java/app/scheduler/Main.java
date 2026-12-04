@@ -19,9 +19,24 @@ public final class Main {
     public static void main(String[] args) throws Exception {
         int port = serverPort();
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
+        server.createContext("/", Main::root);
         server.createContext("/api", Main::route);
         server.start();
         System.out.println("Appointment Slot Finder API running on port " + port);
+    }
+
+    private static void root(HttpExchange exchange) throws IOException {
+        if ("OPTIONS".equals(exchange.getRequestMethod())) { send(exchange, 204, ""); return; }
+        if (!"/".equals(exchange.getRequestURI().getPath())) {
+            send(exchange, 404, map("error", "Not found."));
+            return;
+        }
+        if (!"GET".equals(exchange.getRequestMethod())) {
+            send(exchange, 405, map("error", "Use GET."));
+            return;
+        }
+        send(exchange, 200, map("service", "CareSlot API", "status", "ok",
+                "health", "/api/health", "providers", "/api/providers"));
     }
 
     private static int serverPort() {
