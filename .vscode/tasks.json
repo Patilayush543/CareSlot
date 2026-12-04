@@ -8,7 +8,7 @@
       "args": [
         "-NoProfile",
         "-Command",
-        "$ports = (& 'scripts/select-careslot-ports.ps1') -split ','; if ($ports.Count -ne 2) { throw 'Could not select CareSlot ports.' }; Set-Content -Path 'backend/.careslot-ports' -Value $ports -Encoding ASCII; Write-Output \"CareSlot API port: $($ports[0]); frontend port: $($ports[1])\""
+        "$apiPort = if ($env:PORT) { $env:PORT } else { '8080' }; Set-Content -Path 'backend/.careslot-port' -Value $apiPort -Encoding ASCII; Write-Output \"CareSlot API port: $apiPort; frontend port: 5173\""
       ],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": []
@@ -20,7 +20,7 @@
       "args": [
         "-NoProfile",
         "-Command",
-        "$sources = Get-ChildItem src -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }; & 'C:\\Program Files\\Java\\jdk1.8.0_102\\bin\\javac.exe' -d out $sources; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
+        "$javac = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\\javac.exe'))) { Join-Path $env:JAVA_HOME 'bin\\javac.exe' } else { (Get-Command javac.exe -ErrorAction Stop).Source }; $sources = Get-ChildItem 'src\\main\\java' -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }; & $javac -d out $sources; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
       ],
       "options": { "cwd": "${workspaceFolder}/backend" },
       "dependsOn": "CareSlot: Configure API port",
@@ -34,7 +34,7 @@
       "args": [
         "-NoProfile",
         "-Command",
-        "$ports = Get-Content .careslot-ports; $env:PORT = $ports[0]; & 'C:\\Program Files\\Java\\jdk1.8.0_102\\bin\\java.exe' -cp out app.scheduler.Main"
+        "$java = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\\java.exe'))) { Join-Path $env:JAVA_HOME 'bin\\java.exe' } else { (Get-Command java.exe -ErrorAction Stop).Source }; $env:PORT = (Get-Content .careslot-port -Raw).Trim(); & $java -cp out app.scheduler.Main"
       ],
       "options": { "cwd": "${workspaceFolder}/backend" },
       "dependsOn": "CareSlot: Compile Java backend",
@@ -61,7 +61,7 @@
       "args": [
         "-NoProfile",
         "-Command",
-        "$ports = Get-Content ..\\backend\\.careslot-ports; $env:VITE_API_URL = 'http://localhost:' + $ports[0] + '/api'; & 'C:\\Program Files\\nodejs\\node.exe' node_modules\\vite\\bin\\vite.js --port $ports[1] --strictPort"
+        "$env:VITE_API_URL = 'http://localhost:' + (Get-Content ..\\backend\\.careslot-port -Raw).Trim() + '/api'; & (Get-Command node.exe -ErrorAction Stop).Source node_modules\\vite\\bin\\vite.js --port 5173 --strictPort"
       ],
       "options": { "cwd": "${workspaceFolder}/frontend" },
       "dependsOn": "CareSlot: Configure API port",
@@ -88,7 +88,7 @@
       "args": [
         "-NoProfile",
         "-Command",
-        "$ports = Get-Content backend/.careslot-ports; Start-Process ('http://localhost:' + $ports[1])"
+        "Start-Process 'http://localhost:5173'"
       ],
       "dependsOn": ["CareSlot: Java server", "CareSlot: React server"],
       "dependsOrder": "parallel",

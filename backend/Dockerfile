@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY src/ ./src/
 
-RUN mkdir out && javac -d out $(find src -name "*.java")
+RUN mkdir out && javac -d out $(find src -type f -name "*.java")
 
 EXPOSE 8080
 

@@ -9,7 +9,8 @@ CareSlot is an MCA Advanced Data Structures capstone prototype for role-based cl
 From `backend` in PowerShell, with a JDK 8+ on `PATH`:
 
 ```powershell
-javac -d out src\main\java\app\scheduler\*.java
+$sources = Get-ChildItem src\main\java -Recurse -Filter *.java | ForEach-Object { $_.FullName }
+javac -d out $sources
 java -cp out app.scheduler.Main
 ```
 
@@ -27,7 +28,7 @@ npm run dev
 
 Open the Vite URL (normally `http://localhost:5173`). The default API URL is `http://localhost:8080/api`; set `VITE_API_URL` to the full deployed API base ending in `/api` before building or running Vite.
 
-On Windows, `start-careslot.bat` prefers Docker Compose when Docker is running and ports `8080` and `5173` are free. Otherwise, it compiles the Java sources recursively, chooses available API (`8080`–`8099`) and frontend (`5173`–`5199`) ports, configures Vite to use the selected API port, and opens the correct frontend URL. The VS Code **CareSlot: Start project** task uses the same port selection. Set `PORT` or `CARESLOT_PORT` and `CARESLOT_FRONTEND_PORT` to choose preferred ports. The manual path accepts `JAVA_HOME`; Java, `javac`, and Node can also be found on `PATH`.
+On Windows, `start-careslot.bat` defaults the backend to port `8080` and frontend to `5173`, unless `PORT` or `CARESLOT_FRONTEND_PORT` is set. It prefers Docker Compose on the default ports; otherwise, it detects Java/Javac and Node/npm from `JAVA_HOME` or `PATH`, installs frontend dependencies when absent, and compiles every Java source using a quoted CMD-generated argument file. Ensure the selected ports are free before starting. The VS Code **CareSlot: Start project** task uses the same default API port.
 
 ## Docker
 
@@ -78,7 +79,7 @@ The interval tree is a treap augmented with subtree `maxEnd`, keyed by provider 
 6. **Appointment state machine:** `BOOKED → CHECKED_IN → IN_CONSULTATION → COMPLETED`; cancellation and no-show transitions are validated and invalid transitions return HTTP 400.
 7. **Prescriptions and follow-up:** providers can record diagnosis, medicines, and an optional 7/14/30-day follow-up. Patients can retrieve their visit summaries and book a recommended follow-up.
 8. **Patient medical profile:** age, blood group, allergies, and emergency contact can be read/updated; authorized staff see the medical card alongside appointments.
-9. **JSON persistence:** a small pure-Java JSON parser/writer persists accounts, appointments, blocks, waitlists, prescriptions, notifications, and audit events to `data/careslot-store.json`. It is atomically replaced on writes and loaded on startup; first run creates fictional seed data.
+9. **JSON persistence:** a small pure-Java JSON parser/writer persists accounts, appointments, blocks, waitlists, prescriptions, notifications, and audit events to `data/careslot-store.json`. It is atomically replaced on writes and loaded on startup; first run creates fictional seed data. If the store is unreadable or disk writes are unavailable, startup logs the issue and continues with in-memory seed data for that run.
 10. **Audit and undo:** `ArrayDeque` keeps timestamped actions and actors. Administrators can inspect the log and undo the most recent cancellation or schedule block when the interval remains available.
 
 ### Module 3 — Frontend, visualization, and reporting

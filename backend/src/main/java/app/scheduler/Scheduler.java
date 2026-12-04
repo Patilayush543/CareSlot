@@ -36,6 +36,7 @@ public final class Scheduler {
     private final List<Notification> notifications = new ArrayList<Notification>();
     private final Deque<AuditEvent> audit = new ArrayDeque<AuditEvent>();
     private final Path storePath;
+    private boolean persistenceEnabled = true;
     private long lastWaitlistTimestamp;
 
     public Scheduler() {
@@ -47,12 +48,31 @@ public final class Scheduler {
         addProvider(new Provider("p3", "Dr. Mira Shah", "Dermatologist"));
         if (Files.exists(storePath)) {
             try { loadStore(); }
-            catch (IOException ex) { throw new IllegalStateException("Could not read " + storePath + ".", ex); }
-            catch (RuntimeException ex) { throw new IllegalStateException("The CareSlot store contains invalid JSON or data.", ex); }
+            catch (IOException ex) { useSeedData(ex); }
+            catch (RuntimeException ex) { useSeedData(ex); }
         } else {
             seedDefaults();
             persist();
         }
+    }
+
+    private void useSeedData(Exception cause) {
+        accounts.clear();
+        calendars.clear();
+        appointments.clear();
+        blocks.clear();
+        cancelled.clear();
+        promotedEntries.clear();
+        sessions.clear();
+        waitlists.clear();
+        prescriptions.clear();
+        notifications.clear();
+        audit.clear();
+        lastWaitlistTimestamp = 0L;
+        seedDefaults();
+        persistenceEnabled = false;
+        System.err.println("Could not load CareSlot data from " + storePath
+                + "; using in-memory seed data for this run. " + cause.getMessage());
     }
 
     private void seedDefaults() {
@@ -733,6 +753,7 @@ public final class Scheduler {
     }
 
     private void persist() {
+        if (!persistenceEnabled) return;
         try {
             Path parent = storePath.toAbsolutePath().getParent();
             if (parent != null) Files.createDirectories(parent);
@@ -741,7 +762,9 @@ public final class Scheduler {
             try { Files.move(temp, storePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE); }
             catch (IOException ex) { Files.move(temp, storePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
         } catch (IOException ex) {
-            throw new IllegalStateException("Could not persist CareSlot data to " + storePath + ".", ex);
+            persistenceEnabled = false;
+            System.err.println("Could not persist CareSlot data to " + storePath
+                    + "; continuing with in-memory data for this run. " + ex.getMessage());
         }
     }
 
